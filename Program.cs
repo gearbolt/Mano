@@ -1,10 +1,18 @@
 using Mano.Components;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+
+builder.Services.AddDbContextFactory<ManoServerInventoryDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("ManoDb") ?? throw new InvalidOperationException("Connection string 'ManoServerInventoryDbContext' not found.")));
+builder.Services.AddScoped<ServerInventoryService>();
+
+builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 

@@ -1,0 +1,335 @@
+@page "/servers"
+@rendermode InteractiveServer
+@inject ServerInventoryService ServerInventoryService
+
+
+<PageTitle>Server Inventory</PageTitle>
+
+<main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-8">
+	<header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+		<div>
+			<h1 class="text-3xl font-bold tracking-tight text-slate-900">Server Inventory</h1>
+			<p class="mt-1 text-sm text-slate-600">Track hostnames and IP addresses for your infrastructure.</p>
+		</div>
+		<button
+			type="button"
+			class="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+			@onclick="StartCreate"
+			disabled="@isSaving">
+			Add server
+		</button>
+	</header>
+
+	@if (!string.IsNullOrWhiteSpace(pageError))
+	{
+		<div class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">@pageError</div>
+	}
+
+	<section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Inventory summary">
+		<article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+			<p class="text-sm text-slate-600">Total servers</p>
+			<h2 class="mt-2 text-3xl font-semibold text-slate-900">@servers.Count</h2>
+		</article>
+        @* 
+		<article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+			<p class="text-sm text-slate-600">With IP address</p>
+			<h2 class="mt-2 text-3xl font-semibold text-slate-900">@servers.Count(value => !string.IsNullOrWhiteSpace(value.IPAddress))</h2>
+		</article>
+        */
+		<article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+			<p class="text-sm text-slate-600">Missing IP address</p>
+			<h2 class="mt-2 text-3xl font-semibold text-slate-900">@servers.Count(value => string.IsNullOrWhiteSpace(value.IPAddress))</h2>
+		</article>
+        *@
+	</section>
+
+	<section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+		<div class="mb-4 flex items-center justify-between gap-3">
+			<h2 class="text-lg font-semibold text-slate-900">@(isEditMode ? "Edit server" : "Add server")</h2>
+			@if (isEditMode)
+			{
+				<button
+					type="button"
+					class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+					@onclick="CancelEdit"
+					disabled="@isSaving">
+					Cancel
+				</button>
+			}
+		</div>
+
+		@if (!string.IsNullOrWhiteSpace(formError))
+		{
+			<div class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="alert">@formError</div>
+		}
+
+		<form @onsubmit="HandleSaveAsync">
+			<div class="grid gap-4 md:grid-cols-2">
+				<label class="grid gap-1 text-sm font-medium text-slate-700">
+					Host
+					<input
+						type="text"
+						class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+						@bind="form.Host"
+						maxlength="200"
+						required
+						placeholder="api-01.internal" />
+				</label>
+				<label class="grid gap-1 text-sm font-medium text-slate-700">
+					IP address
+					<input
+						type="text"
+						class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+						@bind="form.IPAddress"
+						maxlength="45"
+						placeholder="192.168.1.12" />
+				</label>
+			</div>
+
+			<div class="mt-4 flex justify-end">
+				<button
+					type="submit"
+					class="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+					disabled="@isSaving">
+					@(isSaving ? "Saving..." : (isEditMode ? "Update server" : "Create server"))
+				</button>
+			</div>
+		</form>
+	</section>
+
+	<section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+		<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<h2 class="text-lg font-semibold text-slate-900">Servers</h2>
+			<input
+				type="search"
+				class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:max-w-xs"
+				@bind="searchText"
+				@bind:event="oninput"
+				placeholder="Search host or IP"
+				aria-label="Search servers" />
+		</div>
+
+		@if (isLoading)
+		{
+			<p class="text-sm text-slate-600">Loading servers...</p>
+		}
+		else if (!FilteredServers.Any())
+		{
+			<p class="text-sm text-slate-600">No servers match your current search.</p>
+		}
+		else
+		{
+			<div class="overflow-x-auto">
+				<table class="min-w-full border-collapse text-sm">
+					<thead class="bg-slate-50">
+						<tr>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Host</th>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">IP address</th>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Created</th>
+							<th class="w-px whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						@foreach (var server in FilteredServers)
+						{
+							var isPendingDelete = pendingDeleteServerId == server.Id;
+							<tr>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-900">@server.Host</td>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@(string.IsNullOrWhiteSpace(server.IPAddress) ? "-" : server.IPAddress)</td>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@server.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+								<td class="w-px whitespace-nowrap border-b border-slate-100 px-3 py-2">
+									@if (isPendingDelete)
+									{
+										<div class="flex items-center gap-2">
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="ConfirmDeleteAsync"
+												disabled="@isSaving">Confirm</button>
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="CancelDelete"
+												disabled="@isSaving">Cancel</button>
+										</div>
+									}
+									else
+									{
+										<div class="flex items-center gap-2">
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="() => StartEdit(server)"
+												disabled="@isSaving">Edit</button>
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="() => RequestDelete(server)"
+												disabled="@isSaving">Delete</button>
+										</div>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+</main>
+
+@code {
+	private readonly ServerFormModel form = new();
+	private List<Server> servers = [];
+	private bool isLoading = true;
+	private bool isSaving;
+	private bool isEditMode;
+	private int? editingServerId;
+	private int? pendingDeleteServerId;
+	private string searchText = string.Empty;
+	private string? pageError;
+	private string? formError;
+
+	private IEnumerable<Server> FilteredServers => servers.Where(value =>
+		string.IsNullOrWhiteSpace(searchText)
+		|| value.Host.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+		|| (!string.IsNullOrWhiteSpace(value.IPAddress)
+			&& value.IPAddress.Contains(searchText, StringComparison.OrdinalIgnoreCase)));
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadServersAsync();
+	}
+
+	private async Task LoadServersAsync()
+	{
+		isLoading = true;
+		pageError = null;
+
+		try
+		{
+			servers = (await ServerInventoryService.ListAsync()).ToList();
+		}
+		catch
+		{
+			pageError = "Failed to load server inventory.";
+		}
+		finally
+		{
+			isLoading = false;
+		}
+	}
+
+	private async Task HandleSaveAsync()
+	{
+		if (isSaving)
+		{
+			return;
+		}
+
+		isSaving = true;
+		formError = null;
+
+		try
+		{
+			(bool Success, string? Error) result;
+
+			if (isEditMode && editingServerId.HasValue)
+			{
+				result = await ServerInventoryService.UpdateAsync(editingServerId.Value, form.Host, form.IPAddress);
+			}
+			else
+			{
+				result = await ServerInventoryService.CreateAsync(form.Host, form.IPAddress);
+			}
+
+			if (!result.Success)
+			{
+				formError = result.Error;
+				return;
+			}
+
+			ResetForm();
+			await LoadServersAsync();
+		}
+		catch
+		{
+			formError = "Save failed. Please try again.";
+		}
+		finally
+		{
+			isSaving = false;
+		}
+	}
+
+	private void StartCreate()
+	{
+		ResetForm();
+	}
+
+	private void StartEdit(Server server)
+	{
+		isEditMode = true;
+		editingServerId = server.Id;
+		form.Host = server.Host;
+		form.IPAddress = server.IPAddress;
+		formError = null;
+	}
+
+	private void CancelEdit()
+	{
+		ResetForm();
+	}
+
+	private void RequestDelete(Server server)
+	{
+		pendingDeleteServerId = server.Id;
+	}
+
+	private void CancelDelete()
+	{
+		pendingDeleteServerId = null;
+	}
+
+	private async Task ConfirmDeleteAsync()
+	{
+		if (!pendingDeleteServerId.HasValue || isSaving)
+		{
+			return;
+		}
+
+		isSaving = true;
+		formError = null;
+
+		try
+		{
+			await ServerInventoryService.DeleteAsync(pendingDeleteServerId.Value);
+			pendingDeleteServerId = null;
+			await LoadServersAsync();
+		}
+		catch
+		{
+			formError = "Delete failed. Please try again.";
+		}
+		finally
+		{
+			isSaving = false;
+		}
+	}
+
+	private void ResetForm()
+	{
+		isEditMode = false;
+		editingServerId = null;
+		form.Host = string.Empty;
+		form.IPAddress = string.Empty;
+		formError = null;
+	}
+
+	private sealed class ServerFormModel
+	{
+		public string Host { get; set; } = string.Empty;
+
+		public string? IPAddress { get; set; }
+	}
+}
