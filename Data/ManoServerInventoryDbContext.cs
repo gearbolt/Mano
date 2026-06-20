@@ -4,6 +4,8 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
 {
     public DbSet<Server> Servers => Set<Server>();
     public DbSet<UnixGroup> UnixGroups => Set<UnixGroup>();
+    public DbSet<UnixUser> UnixUsers => Set<UnixUser>();
+    public DbSet<UnixUserGroupMembership> UnixUserGroupMemberships => Set<UnixUserGroupMembership>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,5 +28,36 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
         unixGroup.Property(value => value.GroupId).IsRequired();
         unixGroup.HasIndex(value => value.GroupId).IsUnique();
         unixGroup.Property(value => value.CreatedUtc).IsRequired();
+
+        var unixUser = modelBuilder.Entity<UnixUser>();
+
+        unixUser.ToTable("UnixUsers");
+        unixUser.HasKey(value => value.Id);
+        unixUser.Property(value => value.Username).IsRequired().HasMaxLength(64);
+        unixUser.HasIndex(value => value.Username).IsUnique();
+        unixUser.Property(value => value.UserId).IsRequired();
+        unixUser.HasIndex(value => value.UserId).IsUnique();
+        unixUser.Property(value => value.DefaultGroupId).IsRequired();
+        unixUser.Property(value => value.CreatedUtc).IsRequired();
+        unixUser
+            .HasOne(value => value.DefaultGroup)
+            .WithMany()
+            .HasForeignKey(value => value.DefaultGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var unixUserGroupMembership = modelBuilder.Entity<UnixUserGroupMembership>();
+
+        unixUserGroupMembership.ToTable("UnixUserGroupMemberships");
+        unixUserGroupMembership.HasKey(value => new { value.UnixUserId, value.UnixGroupId });
+        unixUserGroupMembership
+            .HasOne(value => value.UnixUser)
+            .WithMany(value => value.GroupMemberships)
+            .HasForeignKey(value => value.UnixUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        unixUserGroupMembership
+            .HasOne(value => value.UnixGroup)
+            .WithMany()
+            .HasForeignKey(value => value.UnixGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

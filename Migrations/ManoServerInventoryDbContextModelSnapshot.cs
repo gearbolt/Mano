@@ -80,6 +80,91 @@ namespace Mano.Migrations
 
                     b.ToTable("UnixGroups", (string)null);
                 });
+
+            modelBuilder.Entity("UnixUser", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DefaultGroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultGroupId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("UnixUsers", (string)null);
+                });
+
+            modelBuilder.Entity("UnixUserGroupMembership", b =>
+                {
+                    b.Property<int>("UnixUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnixGroupId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UnixUserId", "UnixGroupId");
+
+                    b.HasIndex("UnixGroupId");
+
+                    b.ToTable("UnixUserGroupMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("UnixUser", b =>
+                {
+                    b.HasOne("UnixGroup", "DefaultGroup")
+                        .WithMany()
+                        .HasForeignKey("DefaultGroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DefaultGroup");
+                });
+
+            modelBuilder.Entity("UnixUserGroupMembership", b =>
+                {
+                    b.HasOne("UnixGroup", "UnixGroup")
+                        .WithMany()
+                        .HasForeignKey("UnixGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UnixUser", "UnixUser")
+                        .WithMany("GroupMemberships")
+                        .HasForeignKey("UnixUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UnixGroup");
+
+                    b.Navigation("UnixUser");
+                });
+
+            modelBuilder.Entity("UnixUser", b =>
+                {
+                    b.Navigation("GroupMemberships");
+                });
 #pragma warning restore 612, 618
         }
     }
