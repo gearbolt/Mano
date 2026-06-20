@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInventoryDbContext> options) : DbContext(options)
 {
     public DbSet<Server> Servers => Set<Server>();
+    public DbSet<UnixGroup> UnixGroups => Set<UnixGroup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -15,5 +16,15 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
         server.Property(value => value.IPAddress).HasMaxLength(45);
         server.HasIndex(value => value.IPAddress);
         server.Property(value => value.CreatedUtc).IsRequired();
+
+        var unixGroup = modelBuilder.Entity<UnixGroup>();
+
+        unixGroup.ToTable("UnixGroups");
+        unixGroup.HasKey(value => value.Id);
+        unixGroup.Property(value => value.GroupName).IsRequired().HasMaxLength(64);
+        unixGroup.HasIndex(value => value.GroupName).IsUnique();
+        unixGroup.Property(value => value.GroupId).IsRequired();
+        unixGroup.HasIndex(value => value.GroupId).IsUnique();
+        unixGroup.Property(value => value.CreatedUtc).IsRequired();
     }
 }

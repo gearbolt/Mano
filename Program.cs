@@ -11,6 +11,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddDbContextFactory<ManoServerInventoryDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("ManoDb") ?? throw new InvalidOperationException("Connection string 'ManoServerInventoryDbContext' not found.")));
 builder.Services.AddScoped<ServerInventoryService>();
+builder.Services.AddScoped<UnixGroupService>();
 
 builder.Services.AddProblemDetails();
 

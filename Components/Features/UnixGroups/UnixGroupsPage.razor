@@ -1,0 +1,329 @@
+@page "/unix-groups"
+@page "/unixgroups"
+
+@rendermode InteractiveServer
+@inject UnixGroupService UnixGroupService
+
+<PageTitle>Unix Groups</PageTitle>
+
+<main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-8">
+	<header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+		<div>
+			<h1 class="text-3xl font-bold tracking-tight text-slate-900">Unix Groups</h1>
+			<p class="mt-1 text-sm text-slate-600">Manage Unix group names and IDs with uniqueness checks.</p>
+		</div>
+		<button
+			type="button"
+			class="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+			@onclick="StartCreate"
+			disabled="@isSaving">
+			Add group
+		</button>
+	</header>
+
+	@if (!string.IsNullOrWhiteSpace(pageError))
+	{
+		<div class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">@pageError</div>
+	}
+
+	<section class="grid gap-3 sm:grid-cols-2" aria-label="Unix groups summary">
+		<article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+			<p class="text-sm text-slate-600">Total groups</p>
+			<h2 class="mt-2 text-3xl font-semibold text-slate-900">@groups.Count</h2>
+		</article>
+		<article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+			<p class="text-sm text-slate-600">Highest group ID</p>
+			<h2 class="mt-2 text-3xl font-semibold text-slate-900">@(groups.Count == 0 ? "-" : groups.Max(value => value.GroupId))</h2>
+		</article>
+	</section>
+
+	<section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+		<div class="mb-4 flex items-center justify-between gap-3">
+			<h2 class="text-lg font-semibold text-slate-900">@(isEditMode ? "Edit group" : "Add group")</h2>
+			@if (isEditMode)
+			{
+				<button
+					type="button"
+					class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+					@onclick="CancelEdit"
+					disabled="@isSaving">
+					Cancel
+				</button>
+			}
+		</div>
+
+		@if (!string.IsNullOrWhiteSpace(formError))
+		{
+			<div class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="alert">@formError</div>
+		}
+
+		<form @onsubmit="HandleSaveAsync">
+			<div class="grid gap-4 md:grid-cols-2">
+				<label class="grid gap-1 text-sm font-medium text-slate-700">
+					Group name
+					<input
+						type="text"
+						class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+						@bind="form.GroupName"
+						maxlength="64"
+						required
+						placeholder="developers" />
+				</label>
+				<label class="grid gap-1 text-sm font-medium text-slate-700">
+					Group ID
+					<input
+						type="number"
+						class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+						@bind="form.GroupId"
+						min="0"
+						required
+						placeholder="1001" />
+				</label>
+			</div>
+
+			<div class="mt-4 flex justify-end">
+				<button
+					type="submit"
+					class="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+					disabled="@isSaving">
+					@(isSaving ? "Saving..." : (isEditMode ? "Update group" : "Create group"))
+				</button>
+			</div>
+		</form>
+	</section>
+
+	<section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+		<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<h2 class="text-lg font-semibold text-slate-900">Groups</h2>
+			<input
+				type="search"
+				class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:max-w-xs"
+				@bind="searchText"
+				@bind:event="oninput"
+				placeholder="Search name or ID"
+				aria-label="Search groups" />
+		</div>
+
+		@if (isLoading)
+		{
+			<p class="text-sm text-slate-600">Loading groups...</p>
+		}
+		else if (!FilteredGroups.Any())
+		{
+			<p class="text-sm text-slate-600">No groups match your current search.</p>
+		}
+		else
+		{
+			<div class="overflow-x-auto">
+				<table class="min-w-full border-collapse text-sm">
+					<thead class="bg-slate-50">
+						<tr>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Group name</th>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Group ID</th>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Created</th>
+							<th class="w-px whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						@foreach (var group in FilteredGroups)
+						{
+							var isPendingDelete = pendingDeleteGroupId == group.Id;
+							<tr>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-900">@group.GroupName</td>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@group.GroupId</td>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@group.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+								<td class="w-px whitespace-nowrap border-b border-slate-100 px-3 py-2">
+									@if (isPendingDelete)
+									{
+										<div class="flex items-center gap-2">
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="ConfirmDeleteAsync"
+												disabled="@isSaving">Confirm</button>
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="CancelDelete"
+												disabled="@isSaving">Cancel</button>
+										</div>
+									}
+									else
+									{
+										<div class="flex items-center gap-2">
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="() => StartEdit(group)"
+												disabled="@isSaving">Edit</button>
+											<button
+												type="button"
+												class="inline-flex items-center justify-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+												@onclick="() => RequestDelete(group)"
+												disabled="@isSaving">Delete</button>
+										</div>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+</main>
+
+@code {
+	private readonly UnixGroupFormModel form = new();
+	private List<UnixGroup> groups = [];
+	private bool isLoading = true;
+	private bool isSaving;
+	private bool isEditMode;
+	private int? editingGroupId;
+	private int? pendingDeleteGroupId;
+	private string searchText = string.Empty;
+	private string? pageError;
+	private string? formError;
+
+	private IEnumerable<UnixGroup> FilteredGroups => groups.Where(value =>
+		string.IsNullOrWhiteSpace(searchText)
+		|| value.GroupName.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+		|| value.GroupId.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadGroupsAsync();
+	}
+
+	private async Task LoadGroupsAsync()
+	{
+		isLoading = true;
+		pageError = null;
+
+		try
+		{
+			groups = (await UnixGroupService.ListAsync()).ToList();
+		}
+		catch
+		{
+			pageError = "Failed to load Unix groups.";
+		}
+		finally
+		{
+			isLoading = false;
+		}
+	}
+
+	private async Task HandleSaveAsync()
+	{
+		if (isSaving)
+		{
+			return;
+		}
+
+		isSaving = true;
+		formError = null;
+
+		try
+		{
+			(bool Success, string? Error) result;
+
+			if (isEditMode && editingGroupId.HasValue)
+			{
+				result = await UnixGroupService.UpdateAsync(editingGroupId.Value, form.GroupName, form.GroupId);
+			}
+			else
+			{
+				result = await UnixGroupService.CreateAsync(form.GroupName, form.GroupId);
+			}
+
+			if (!result.Success)
+			{
+				formError = result.Error;
+				return;
+			}
+
+			ResetForm();
+			await LoadGroupsAsync();
+		}
+		catch
+		{
+			formError = "Save failed. Please try again.";
+		}
+		finally
+		{
+			isSaving = false;
+		}
+	}
+
+	private void StartCreate()
+	{
+		ResetForm();
+	}
+
+	private void StartEdit(UnixGroup group)
+	{
+		isEditMode = true;
+		editingGroupId = group.Id;
+		form.GroupName = group.GroupName;
+		form.GroupId = group.GroupId;
+		formError = null;
+	}
+
+	private void CancelEdit()
+	{
+		ResetForm();
+	}
+
+	private void RequestDelete(UnixGroup group)
+	{
+		pendingDeleteGroupId = group.Id;
+	}
+
+	private void CancelDelete()
+	{
+		pendingDeleteGroupId = null;
+	}
+
+	private async Task ConfirmDeleteAsync()
+	{
+		if (!pendingDeleteGroupId.HasValue || isSaving)
+		{
+			return;
+		}
+
+		isSaving = true;
+		formError = null;
+
+		try
+		{
+			await UnixGroupService.DeleteAsync(pendingDeleteGroupId.Value);
+			pendingDeleteGroupId = null;
+			await LoadGroupsAsync();
+		}
+		catch
+		{
+			formError = "Delete failed. Please try again.";
+		}
+		finally
+		{
+			isSaving = false;
+		}
+	}
+
+	private void ResetForm()
+	{
+		isEditMode = false;
+		editingGroupId = null;
+		form.GroupName = string.Empty;
+		form.GroupId = 0;
+		formError = null;
+	}
+
+	private sealed class UnixGroupFormModel
+	{
+		public string GroupName { get; set; } = string.Empty;
+
+		public int GroupId { get; set; }
+	}
+}

@@ -50,6 +50,36 @@ namespace Mano.Migrations
 
                     b.ToTable("Servers", (string)null);
                 });
+
+            modelBuilder.Entity("UnixGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId")
+                        .IsUnique();
+
+                    b.HasIndex("GroupName")
+                        .IsUnique();
+
+                    b.ToTable("UnixGroups", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }
