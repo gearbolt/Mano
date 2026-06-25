@@ -11,6 +11,7 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
             .Include(value => value.DefaultGroup)
             .Include(value => value.GroupMemberships)
                 .ThenInclude(value => value.UnixGroup)
+            .Include(value => value.SshPublicKeys)
             .OrderBy(value => value.Username)
             .ToListAsync(cancellationToken);
 
@@ -30,6 +31,10 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
                 })
                 .OrderBy(group => group.GroupName)
                 .ToList(),
+            SshPublicKeys = value.SshPublicKeys
+                .Select(sshPublicKey => sshPublicKey.PublicKey)
+                .OrderBy(value => value)
+                .ToList(),
             CreatedUtc = value.CreatedUtc
         }).ToList();
     }
@@ -44,7 +49,7 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(bool Success, string? Error)> CreateAsync(string username, int userId, int defaultGroupId, IEnumerable<int> groupIds, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? Error)> CreateAsync(string username, int userId, int defaultGroupId, IEnumerable<int> groupIds, IEnumerable<string> sshPublicKeys, CancellationToken cancellationToken = default)
     {
         var validation = ValidateInputs(username, userId, defaultGroupId);
         if (!validation.Success)
@@ -54,6 +59,7 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
 
         var normalizedUsername = validation.Username!;
         var normalizedGroupIds = NormalizeGroupIds(groupIds, defaultGroupId);
+        var normalizedSshPublicKeys = NormalizeSshPublicKeys(sshPublicKeys);
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -87,6 +93,12 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
                 {
                     UnixGroupId = groupId
                 })
+                .ToList(),
+            SshPublicKeys = normalizedSshPublicKeys
+                .Select(sshPublicKey => new UnixUserSshPublicKey
+                {
+                    PublicKey = sshPublicKey
+                })
                 .ToList()
         };
 
@@ -96,7 +108,7 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
         return (true, null);
     }
 
-    public async Task<(bool Success, string? Error)> UpdateAsync(int unixUserId, string username, int userId, int defaultGroupId, IEnumerable<int> groupIds, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? Error)> UpdateAsync(int unixUserId, string username, int userId, int defaultGroupId, IEnumerable<int> groupIds, IEnumerable<string> sshPublicKeys, CancellationToken cancellationToken = default)
     {
         var validation = ValidateInputs(username, userId, defaultGroupId);
         if (!validation.Success)
@@ -106,11 +118,13 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
 
         var normalizedUsername = validation.Username!;
         var normalizedGroupIds = NormalizeGroupIds(groupIds, defaultGroupId);
+        var normalizedSshPublicKeys = NormalizeSshPublicKeys(sshPublicKeys);
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var unixUser = await db.UnixUsers
             .Include(value => value.GroupMemberships)
+            .Include(value => value.SshPublicKeys)
             .FirstOrDefaultAsync(value => value.Id == unixUserId, cancellationToken);
         if (unixUser is null)
         {
@@ -165,6 +179,15 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
             });
         }
 
+        unixUser.SshPublicKeys.Clear();
+        foreach (var sshPublicKey in normalizedSshPublicKeys)
+        {
+            unixUser.SshPublicKeys.Add(new UnixUserSshPublicKey
+            {
+                PublicKey = sshPublicKey
+            });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return (true, null);
     }
@@ -215,6 +238,15 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
         return normalizedGroupIds;
     }
 
+    private static List<string> NormalizeSshPublicKeys(IEnumerable<string> sshPublicKeys)
+    {
+        return sshPublicKeys
+            .Select(value => value.Trim())
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
     private static async Task<(bool Success, string? Error)> ValidateGroupsAsync(
         ManoServerInventoryDbContext db,
         HashSet<int> groupIds,
@@ -252,6 +284,8 @@ public sealed class UnixUserService(IDbContextFactory<ManoServerInventoryDbConte
         public string DefaultGroupName { get; init; } = string.Empty;
 
         public IReadOnlyList<UnixGroupAssignment> Groups { get; init; } = [];
+
+        public IReadOnlyList<string> SshPublicKeys { get; init; } = [];
 
         public DateTime CreatedUtc { get; init; }
     }

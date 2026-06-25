@@ -131,6 +131,32 @@ namespace Mano.Migrations
                     b.ToTable("UnixUserGroupMemberships", (string)null);
                 });
 
+            modelBuilder.Entity("UnixUserSshPublicKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(8192)
+                        .HasColumnType("character varying(8192)");
+
+                    b.Property<int>("UnixUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnixUserId");
+
+                    b.ToTable("UnixUserSshPublicKeys", (string)null);
+                });
+
             modelBuilder.Entity("UnixUser", b =>
                 {
                     b.HasOne("UnixGroup", "DefaultGroup")
@@ -161,9 +187,22 @@ namespace Mano.Migrations
                     b.Navigation("UnixUser");
                 });
 
+            modelBuilder.Entity("UnixUserSshPublicKey", b =>
+                {
+                    b.HasOne("UnixUser", "UnixUser")
+                        .WithMany("SshPublicKeys")
+                        .HasForeignKey("UnixUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UnixUser");
+                });
+
             modelBuilder.Entity("UnixUser", b =>
                 {
                     b.Navigation("GroupMemberships");
+
+                    b.Navigation("SshPublicKeys");
                 });
 #pragma warning restore 612, 618
         }

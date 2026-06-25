@@ -133,6 +133,16 @@
 				</div>
 			</div>
 
+			<label class="mt-4 grid gap-1 text-sm font-medium text-slate-700">
+				SSH public keys
+				<textarea
+					class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+					@bind="form.SshPublicKeysText"
+					rows="5"
+					placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... user@example\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ... user@example"></textarea>
+				<span class="text-xs text-slate-500">Optional. Enter one public key per line.</span>
+			</label>
+
 			<div class="mt-4 flex justify-end">
 				<button
 					type="submit"
@@ -174,6 +184,7 @@
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">User ID</th>
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Default group</th>
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Groups</th>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">SSH keys</th>
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Created</th>
 							<th class="w-px whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Actions</th>
 						</tr>
@@ -187,6 +198,7 @@
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@user.UserId</td>
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@user.DefaultGroupName</td>
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@string.Join(", ", user.Groups.Select(value => value.GroupName))</td>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@user.SshPublicKeys.Count</td>
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@user.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
 								<td class="w-px whitespace-nowrap border-b border-slate-100 px-3 py-2">
 									@if (isPendingDelete)
@@ -308,7 +320,8 @@
 					form.Username,
 					form.UserId,
 					form.DefaultGroupId.Value,
-					form.SelectedGroupIds);
+					form.SelectedGroupIds,
+					GetSshPublicKeysFromForm());
 			}
 			else
 			{
@@ -316,7 +329,8 @@
 					form.Username,
 					form.UserId,
 					form.DefaultGroupId.Value,
-					form.SelectedGroupIds);
+					form.SelectedGroupIds,
+					GetSshPublicKeysFromForm());
 			}
 
 			if (!result.Success)
@@ -357,6 +371,7 @@
 		form.DefaultGroupId = user.DefaultGroupId;
 		form.SelectedGroupIds = user.Groups.Select(value => value.GroupId).ToHashSet();
 		form.SelectedGroupIds.Add(user.DefaultGroupId);
+		form.SshPublicKeysText = string.Join("\n", user.SshPublicKeys);
 		formError = null;
 	}
 
@@ -444,7 +459,14 @@
 		form.UserId = 0;
 		form.DefaultGroupId = null;
 		form.SelectedGroupIds.Clear();
+		form.SshPublicKeysText = string.Empty;
 		formError = null;
+	}
+
+	private IEnumerable<string> GetSshPublicKeysFromForm()
+	{
+		return form.SshPublicKeysText
+			.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 	}
 
 	private sealed class UnixUserFormModel
@@ -456,5 +478,7 @@
 		public int? DefaultGroupId { get; set; }
 
 		public HashSet<int> SelectedGroupIds { get; set; } = [];
+
+		public string SshPublicKeysText { get; set; } = string.Empty;
 	}
 }

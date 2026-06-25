@@ -6,6 +6,7 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
     public DbSet<UnixGroup> UnixGroups => Set<UnixGroup>();
     public DbSet<UnixUser> UnixUsers => Set<UnixUser>();
     public DbSet<UnixUserGroupMembership> UnixUserGroupMemberships => Set<UnixUserGroupMembership>();
+    public DbSet<UnixUserSshPublicKey> UnixUserSshPublicKeys => Set<UnixUserSshPublicKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,6 +59,20 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
             .HasOne(value => value.UnixGroup)
             .WithMany()
             .HasForeignKey(value => value.UnixGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var unixUserSshPublicKey = modelBuilder.Entity<UnixUserSshPublicKey>();
+
+        unixUserSshPublicKey.ToTable("UnixUserSshPublicKeys");
+        unixUserSshPublicKey.HasKey(value => value.Id);
+        unixUserSshPublicKey.Property(value => value.UnixUserId).IsRequired();
+        unixUserSshPublicKey.Property(value => value.PublicKey).IsRequired().HasMaxLength(8192);
+        unixUserSshPublicKey.Property(value => value.CreatedUtc).IsRequired();
+        unixUserSshPublicKey.HasIndex(value => value.UnixUserId);
+        unixUserSshPublicKey
+            .HasOne(value => value.UnixUser)
+            .WithMany(value => value.SshPublicKeys)
+            .HasForeignKey(value => value.UnixUserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
