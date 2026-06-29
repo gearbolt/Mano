@@ -37,6 +37,10 @@ namespace Mano.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("HostName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("IPAddress")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)");
@@ -45,6 +49,8 @@ namespace Mano.Migrations
 
                     b.HasIndex("Host")
                         .IsUnique();
+
+                    b.HasIndex("HostName");
 
                     b.HasIndex("IPAddress");
 
@@ -157,6 +163,39 @@ namespace Mano.Migrations
                     b.ToTable("UnixUserSshPublicKeys", (string)null);
                 });
 
+            modelBuilder.Entity("UserServerAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AssignedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RemovedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ServerId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnixUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServerId");
+
+                    b.HasIndex("UnixUserId", "ServerId")
+                        .IsUnique()
+                        .HasFilter("\"RemovedUtc\" IS NULL");
+
+                    b.HasIndex("UnixUserId", "ServerId", "RemovedUtc");
+
+                    b.ToTable("UserServerAssignments", (string)null);
+                });
+
             modelBuilder.Entity("UnixUser", b =>
                 {
                     b.HasOne("UnixGroup", "DefaultGroup")
@@ -198,9 +237,35 @@ namespace Mano.Migrations
                     b.Navigation("UnixUser");
                 });
 
+            modelBuilder.Entity("UserServerAssignment", b =>
+                {
+                    b.HasOne("Server", "Server")
+                        .WithMany("UserServerAssignments")
+                        .HasForeignKey("ServerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UnixUser", "UnixUser")
+                        .WithMany("ServerAssignments")
+                        .HasForeignKey("UnixUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Server");
+
+                    b.Navigation("UnixUser");
+                });
+
+            modelBuilder.Entity("Server", b =>
+                {
+                    b.Navigation("UserServerAssignments");
+                });
+
             modelBuilder.Entity("UnixUser", b =>
                 {
                     b.Navigation("GroupMemberships");
+
+                    b.Navigation("ServerAssignments");
 
                     b.Navigation("SshPublicKeys");
                 });

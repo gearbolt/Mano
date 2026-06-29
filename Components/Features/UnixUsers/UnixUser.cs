@@ -16,6 +16,8 @@ public sealed class UnixUser
 
     public ICollection<UnixUserGroupMembership> GroupMemberships { get; set; } = [];
 
+    public ICollection<UserServerAssignment> ServerAssignments { get; set; } = [];
+
     public ICollection<UnixUserSshPublicKey> SshPublicKeys { get; set; } = [];
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

@@ -9,7 +9,11 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+   "@parcel/watcher": "^2.5.1",
     "@tailwindcss/cli": "^4.3.1",
     "tailwindcss": "^4.3.1"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.5.1": true
   }
 }

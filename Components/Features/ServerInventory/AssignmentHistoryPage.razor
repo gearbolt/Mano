@@ -1,0 +1,167 @@
+@page "/assignment-history"
+@rendermode InteractiveServer
+
+@inject UserServerAssignmentService UserServerAssignmentService
+
+<PageTitle>Assignment History</PageTitle>
+
+<main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-8">
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight text-slate-900">Assignment History</h1>
+            <p class="mt-1 text-sm text-slate-600">Review server assignment events for users, including active and removed entries.</p>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(pageError))
+    {
+        <div class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">@pageError</div>
+    }
+
+    <section class="grid gap-3 sm:grid-cols-3" aria-label="Assignment history summary">
+        <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p class="text-sm text-slate-600">Total events</p>
+            <h2 class="mt-2 text-3xl font-semibold text-slate-900">@historyItems.Count</h2>
+        </article>
+        <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p class="text-sm text-slate-600">Active assignments</p>
+            <h2 class="mt-2 text-3xl font-semibold text-slate-900">@historyItems.Count(value => value.RemovedUtc is null)</h2>
+        </article>
+        <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p class="text-sm text-slate-600">Removed assignments</p>
+            <h2 class="mt-2 text-3xl font-semibold text-slate-900">@historyItems.Count(value => value.RemovedUtc is not null)</h2>
+        </article>
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div class="mb-4 grid gap-3 md:grid-cols-3">
+            <label class="grid gap-1 text-sm font-medium text-slate-700">
+                Search
+                <input
+                    type="search"
+                    class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+                    @bind="searchText"
+                    @bind:event="oninput"
+                    placeholder="Search user or server" />
+            </label>
+
+            <label class="grid gap-1 text-sm font-medium text-slate-700">
+                Status
+                <select
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+                    @bind="statusFilter">
+                    <option value="all">All</option>
+                    <option value="active">Active only</option>
+                    <option value="removed">Removed only</option>
+                </select>
+            </label>
+
+            <div class="flex items-end">
+                <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                    @onclick="LoadHistoryAsync">
+                    Refresh
+                </button>
+            </div>
+        </div>
+
+        @if (isLoading)
+        {
+            <p class="text-sm text-slate-600">Loading assignment history...</p>
+        }
+        else if (!FilteredHistory.Any())
+        {
+            <p class="text-sm text-slate-600">No assignment history entries match your filters.</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="min-w-full border-collapse text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">User</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">User ID</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Server</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Host name</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">IP address</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Assigned</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Removed</th>
+                            <th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in FilteredHistory)
+                        {
+                            var isActive = item.RemovedUtc is null;
+                            <tr>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-900">@item.Username</td>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-700">@item.UserId</td>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-700">@item.Host</td>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-700">@(string.IsNullOrWhiteSpace(item.HostName) ? "-" : item.HostName)</td>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-700">@(string.IsNullOrWhiteSpace(item.IPAddress) ? "-" : item.IPAddress)</td>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-700">@item.AssignedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td class="border-b border-slate-100 px-3 py-2 text-slate-700">@(item.RemovedUtc.HasValue ? item.RemovedUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-")</td>
+                                <td class="border-b border-slate-100 px-3 py-2">
+                                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold @(isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-700")">
+                                        @(isActive ? "Active" : "Removed")
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</main>
+
+@code {
+    private List<UserServerAssignmentService.UserServerAssignmentHistoryItem> historyItems = [];
+    private bool isLoading = true;
+    private string searchText = string.Empty;
+    private string statusFilter = "all";
+    private string? pageError;
+
+    private IEnumerable<UserServerAssignmentService.UserServerAssignmentHistoryItem> FilteredHistory => historyItems.Where(value =>
+    {
+        var matchesSearch = string.IsNullOrWhiteSpace(searchText)
+            || value.Username.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            || value.UserId.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            || value.Host.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            || (!string.IsNullOrWhiteSpace(value.HostName) && value.HostName.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+        var matchesStatus = statusFilter switch
+        {
+            "active" => value.RemovedUtc is null,
+            "removed" => value.RemovedUtc is not null,
+            _ => true
+        };
+
+        return matchesSearch && matchesStatus;
+    });
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        isLoading = true;
+        pageError = null;
+
+        try
+        {
+            historyItems = (await UserServerAssignmentService.ListHistoryAsync()).ToList();
+        }
+        catch
+        {
+            pageError = "Failed to load assignment history.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

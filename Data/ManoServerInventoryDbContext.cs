@@ -7,6 +7,7 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
     public DbSet<UnixUser> UnixUsers => Set<UnixUser>();
     public DbSet<UnixUserGroupMembership> UnixUserGroupMemberships => Set<UnixUserGroupMembership>();
     public DbSet<UnixUserSshPublicKey> UnixUserSshPublicKeys => Set<UnixUserSshPublicKey>();
+    public DbSet<UserServerAssignment> UserServerAssignments => Set<UserServerAssignment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -16,6 +17,8 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
         server.HasKey(value => value.Id);
         server.Property(value => value.Host).IsRequired().HasMaxLength(200);
         server.HasIndex(value => value.Host).IsUnique();
+        server.Property(value => value.HostName).HasMaxLength(200);
+        server.HasIndex(value => value.HostName);
         server.Property(value => value.IPAddress).HasMaxLength(45);
         server.HasIndex(value => value.IPAddress);
         server.Property(value => value.CreatedUtc).IsRequired();
@@ -73,6 +76,29 @@ public sealed class ManoServerInventoryDbContext(DbContextOptions<ManoServerInve
             .HasOne(value => value.UnixUser)
             .WithMany(value => value.SshPublicKeys)
             .HasForeignKey(value => value.UnixUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var userServerAssignment = modelBuilder.Entity<UserServerAssignment>();
+
+        userServerAssignment.ToTable("UserServerAssignments");
+        userServerAssignment.HasKey(value => value.Id);
+        userServerAssignment.Property(value => value.UnixUserId).IsRequired();
+        userServerAssignment.Property(value => value.ServerId).IsRequired();
+        userServerAssignment.Property(value => value.AssignedUtc).IsRequired();
+        userServerAssignment.Property(value => value.RemovedUtc);
+        userServerAssignment.HasIndex(value => new { value.UnixUserId, value.ServerId, value.RemovedUtc });
+        userServerAssignment.HasIndex(value => new { value.UnixUserId, value.ServerId })
+            .IsUnique()
+            .HasFilter("\"RemovedUtc\" IS NULL");
+        userServerAssignment
+            .HasOne(value => value.UnixUser)
+            .WithMany(value => value.ServerAssignments)
+            .HasForeignKey(value => value.UnixUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        userServerAssignment
+            .HasOne(value => value.Server)
+            .WithMany(value => value.UserServerAssignments)
+            .HasForeignKey(value => value.ServerId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

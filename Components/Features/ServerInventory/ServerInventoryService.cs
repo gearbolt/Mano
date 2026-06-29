@@ -13,15 +13,16 @@ public sealed class ServerInventoryService(IDbContextFactory<ManoServerInventory
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(bool Success, string? Error)> CreateAsync(string host, string? ipAddress, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? Error)> CreateAsync(string host, string? hostName, string? ipAddress, CancellationToken cancellationToken = default)
     {
-        var validation = ValidateInputs(host, ipAddress);
+        var validation = ValidateInputs(host, hostName, ipAddress);
         if (!validation.Success)
         {
             return (false, validation.Error);
         }
 
         var normalizedHost = validation.Host!;
+        var normalizedHostName = validation.HostName;
         var normalizedIpAddress = validation.IPAddress;
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -36,6 +37,7 @@ public sealed class ServerInventoryService(IDbContextFactory<ManoServerInventory
         db.Servers.Add(new Server
         {
             Host = normalizedHost,
+            HostName = normalizedHostName,
             IPAddress = normalizedIpAddress
         });
 
@@ -43,15 +45,16 @@ public sealed class ServerInventoryService(IDbContextFactory<ManoServerInventory
         return (true, null);
     }
 
-    public async Task<(bool Success, string? Error)> UpdateAsync(int serverId, string host, string? ipAddress, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? Error)> UpdateAsync(int serverId, string host, string? hostName, string? ipAddress, CancellationToken cancellationToken = default)
     {
-        var validation = ValidateInputs(host, ipAddress);
+        var validation = ValidateInputs(host, hostName, ipAddress);
         if (!validation.Success)
         {
             return (false, validation.Error);
         }
 
         var normalizedHost = validation.Host!;
+        var normalizedHostName = validation.HostName;
         var normalizedIpAddress = validation.IPAddress;
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -71,6 +74,7 @@ public sealed class ServerInventoryService(IDbContextFactory<ManoServerInventory
         }
 
         server.Host = normalizedHost;
+        server.HostName = normalizedHostName;
         server.IPAddress = normalizedIpAddress;
 
         await db.SaveChangesAsync(cancellationToken);
@@ -93,12 +97,18 @@ public sealed class ServerInventoryService(IDbContextFactory<ManoServerInventory
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static (bool Success, string? Error, string? Host, string? IPAddress) ValidateInputs(string host, string? ipAddress)
+    private static (bool Success, string? Error, string? Host, string? HostName, string? IPAddress) ValidateInputs(string host, string? hostName, string? ipAddress)
     {
         var normalizedHost = host.Trim();
         if (string.IsNullOrWhiteSpace(normalizedHost))
         {
-            return (false, "Host is required.", null, null);
+            return (false, "Host is required.", null, null, null);
+        }
+
+        string? normalizedHostName = null;
+        if (!string.IsNullOrWhiteSpace(hostName))
+        {
+            normalizedHostName = hostName.Trim();
         }
 
         string? normalizedIpAddress = null;
@@ -107,10 +117,10 @@ public sealed class ServerInventoryService(IDbContextFactory<ManoServerInventory
             normalizedIpAddress = ipAddress.Trim();
             if (!IPAddress.TryParse(normalizedIpAddress, out _))
             {
-                return (false, "IP address must be a valid IPv4 or IPv6 value.", null, null);
+                return (false, "IP address must be a valid IPv4 or IPv6 value.", null, null, null);
             }
         }
 
-        return (true, null, normalizedHost, normalizedIpAddress);
+        return (true, null, normalizedHost, normalizedHostName, normalizedIpAddress);
     }
 }

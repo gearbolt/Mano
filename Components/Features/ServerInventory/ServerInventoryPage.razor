@@ -9,7 +9,7 @@
 	<header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight text-slate-900">Server Inventory</h1>
-			<p class="mt-1 text-sm text-slate-600">Track hostnames and IP addresses for your infrastructure.</p>
+			<p class="mt-1 text-sm text-slate-600">Track servers with a required host identifier, optional host name, and IP address.</p>
 		</div>
 		<button
 			type="button"
@@ -73,18 +73,28 @@
 						@bind="form.Host"
 						maxlength="200"
 						required
-						placeholder="api-01.internal" />
+						placeholder="srv-001" />
 				</label>
 				<label class="grid gap-1 text-sm font-medium text-slate-700">
-					IP address
+					Host name
 					<input
 						type="text"
 						class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
-						@bind="form.IPAddress"
-						maxlength="45"
-						placeholder="192.168.1.12" />
+						@bind="form.HostName"
+						maxlength="200"
+						placeholder="api-01.internal" />
 				</label>
 			</div>
+
+			<label class="mt-4 grid gap-1 text-sm font-medium text-slate-700">
+				IP address
+				<input
+					type="text"
+					class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+					@bind="form.IPAddress"
+					maxlength="45"
+					placeholder="192.168.1.12" />
+			</label>
 
 			<div class="mt-4 flex justify-end">
 				<button
@@ -105,7 +115,7 @@
 				class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:max-w-xs"
 				@bind="searchText"
 				@bind:event="oninput"
-				placeholder="Search host or IP"
+				placeholder="Search host, host name, or IP"
 				aria-label="Search servers" />
 		</div>
 
@@ -124,6 +134,7 @@
 					<thead class="bg-slate-50">
 						<tr>
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Host</th>
+							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Host name</th>
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">IP address</th>
 							<th class="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Created</th>
 							<th class="w-px whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Actions</th>
@@ -135,6 +146,7 @@
 							var isPendingDelete = pendingDeleteServerId == server.Id;
 							<tr>
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-900">@server.Host</td>
+								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@(string.IsNullOrWhiteSpace(server.HostName) ? "-" : server.HostName)</td>
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@(string.IsNullOrWhiteSpace(server.IPAddress) ? "-" : server.IPAddress)</td>
 								<td class="border-b border-slate-100 px-3 py-2 text-slate-700">@server.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
 								<td class="w-px whitespace-nowrap border-b border-slate-100 px-3 py-2">
@@ -193,6 +205,8 @@
 	private IEnumerable<Server> FilteredServers => servers.Where(value =>
 		string.IsNullOrWhiteSpace(searchText)
 		|| value.Host.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+		|| (!string.IsNullOrWhiteSpace(value.HostName)
+			&& value.HostName.Contains(searchText, StringComparison.OrdinalIgnoreCase))
 		|| (!string.IsNullOrWhiteSpace(value.IPAddress)
 			&& value.IPAddress.Contains(searchText, StringComparison.OrdinalIgnoreCase)));
 
@@ -236,11 +250,11 @@
 
 			if (isEditMode && editingServerId.HasValue)
 			{
-				result = await ServerInventoryService.UpdateAsync(editingServerId.Value, form.Host, form.IPAddress);
+				result = await ServerInventoryService.UpdateAsync(editingServerId.Value, form.Host, form.HostName, form.IPAddress);
 			}
 			else
 			{
-				result = await ServerInventoryService.CreateAsync(form.Host, form.IPAddress);
+				result = await ServerInventoryService.CreateAsync(form.Host, form.HostName, form.IPAddress);
 			}
 
 			if (!result.Success)
@@ -272,6 +286,7 @@
 		isEditMode = true;
 		editingServerId = server.Id;
 		form.Host = server.Host;
+		form.HostName = server.HostName;
 		form.IPAddress = server.IPAddress;
 		formError = null;
 	}
@@ -322,6 +337,7 @@
 		isEditMode = false;
 		editingServerId = null;
 		form.Host = string.Empty;
+		form.HostName = string.Empty;
 		form.IPAddress = string.Empty;
 		formError = null;
 	}
@@ -329,6 +345,8 @@
 	private sealed class ServerFormModel
 	{
 		public string Host { get; set; } = string.Empty;
+
+		public string? HostName { get; set; }
 
 		public string? IPAddress { get; set; }
 	}
